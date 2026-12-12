@@ -1,0 +1,7 @@
+pyautogui
+mss
+pillow
+pyperclip
+pystray
+pywinauto
+comtypes

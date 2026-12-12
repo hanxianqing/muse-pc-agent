@@ -1,0 +1,39 @@
+[
+  {
+    "id": "muse-main",
+    "label": "指挥官 Muse",
+    "sub": "当前聊天 · 我",
+    "letter": "M",
+    "color": "#2f7cf6",
+    "kind": "chat"
+  },
+  {
+    "id": "group-chat",
+    "label": "群聊",
+    "sub": "多 AI 群聊窗口",
+    "letter": "群",
+    "color": "#ec4899",
+    "kind": "window",
+    "match": "群聊",
+    "hint": "群聊应用已打开，在里面点开群聊窗口"
+  },
+  {
+    "id": "claude-2",
+    "label": "Muse · 账号二",
+    "sub": "另一个 Muse 账号",
+    "letter": "M",
+    "color": "#7c5cff",
+    "kind": "diehao",
+    "match": "Muse"
+  },
+  {
+    "id": "assistant-2",
+    "label": "其他 AI 助手",
+    "sub": "示例入口，改成你的",
+    "letter": "A",
+    "color": "#22c55e",
+    "kind": "window",
+    "match": "Assistant",
+    "launch": "C:\\Path\\To\\YourApp.exe"
+  }
+]

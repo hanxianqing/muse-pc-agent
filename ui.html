@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse Agent</title>
+<link rel="icon" href="/ui/icon.png">
+<style>
+  :root{
+    --accent:#ec4899; --blur:14px; --zoom:1;
+    --ink:#23262b; --muted:#6b7280; --faint:#9ca3af;
+    --glass:rgba(255,255,255,.55); --glass2:rgba(255,255,255,.72);
+    --glass-strong:rgba(255,255,255,.86);
+    --line:rgba(255,255,255,.65); --line2:rgba(120,130,150,.16);
+    --hover:rgba(255,255,255,.75); --chip:rgba(255,255,255,.55);
+    --bubble-muse:rgba(255,255,255,.78);
+    --ok-bg:rgba(220,252,231,.8); --ok-ink:#166534;
+    --off-bg:rgba(254,226,226,.85); --off-ink:#991b1b;
+    --shadow:0 8px 32px rgba(90,100,140,.16);
+    --wall:linear-gradient(135deg,#dfe7ff 0%,#f3e8ff 34%,#ffe9f3 62%,#e2f5e9 100%);
+    --pad:14px; --rowgap:13px;
+  }
+  body.dark{
+    --ink:#eceef1; --muted:#a8aeb8; --faint:#767d89;
+    --glass:rgba(30,32,40,.52); --glass2:rgba(36,38,48,.68);
+    --glass-strong:rgba(40,42,52,.88);
+    --line:rgba(255,255,255,.14); --line2:rgba(255,255,255,.09);
+    --hover:rgba(255,255,255,.1); --chip:rgba(255,255,255,.08);
+    --bubble-muse:rgba(255,255,255,.1);
+    --ok-bg:rgba(20,53,31,.75); --ok-ink:#7ee2a0;
+    --off-bg:rgba(61,26,26,.8); --off-ink:#f3a3a3;
+    --shadow:0 8px 32px rgba(0,0,0,.45);
+    --wall:linear-gradient(135deg,#141824 0%,#1d1830 38%,#2a1626 68%,#10231c 100%);
+  }
+  body.compact{ --pad:9px; --rowgap:7px; }
+  body.perf{ --blur:0px; }
+  body.perf *{ backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+               animation:none !important; transition:none !important; }
+  body.reduce-motion *{ animation:none !important; transition:none !important; }
+  .glass{ background:var(--glass); backdrop-filter:blur(var(--blur)) saturate(1.5);
+          -webkit-backdrop-filter:blur(var(--blur)) saturate(1.5);
+          border:1px solid var(--line); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    background: var(--wall); color: var(--ink); display: flex; overflow: hidden;
+    transition: background .3s, color .2s; padding:12px; gap:12px;
+    font-size: calc(15px * var(--zoom));
+  }
+  /* ---------- AI dock rail ---------- */
+  #dock{
+    width:68px; flex:0 0 68px; border-radius:24px; display:flex; flex-direction:column;
+    align-items:center; padding:14px 0 12px; gap:10px; overflow-y:auto; overflow-x:hidden;
+    background:var(--glass); backdrop-filter:blur(var(--blur)) saturate(1.5);
+    -webkit-backdrop-filter:blur(var(--blur)) saturate(1.5);
+    border:1px solid var(--line); box-shadow:var(--shadow); scrollbar-width:none;
+  }
+  #dock::-webkit-scrollbar{display:none}
+  #dock .dock-logo{font-size:24px;font-weight:800;margin-bottom:6px}
+  .dock-item{position:relative;width:46px;height:46px;flex:0 0 46px;border-radius:15px;
+    border:1px solid var(--line);cursor:pointer;color:#fff;font-weight:700;font-size:16px;
+    display:flex;align-items:center;justify-content:center;font-family:inherit;
+    box-shadow:0 3px 10px rgba(0,0,0,.14);transition:transform .15s}
+  .dock-item:hover{transform:translateY(-2px) scale(1.05)}
+  .dock-item.active{outline:2.5px solid var(--accent);outline-offset:2px}
+  .dock-item .run{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;
+    border-radius:50%;background:#c3c9d1;border:2px solid #fff}
+  .dock-item .run.on{background:#22c55e}
+  .dock-sep{width:32px;border-top:1px solid var(--line2);margin:4px 0;flex:0 0 auto}
+  #dock .dock-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;align-items:center}
+  .dock-mini{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+    background:var(--glass2);cursor:pointer;font-size:16px;color:var(--ink)}
+  /* ---------- sidebar ---------- */
+  #sidebar {
+    width: 248px; flex: 0 0 248px; border-radius:24px;
+    background:var(--glass); backdrop-filter:blur(var(--blur)) saturate(1.5);
+    -webkit-backdrop-filter:blur(var(--blur)) saturate(1.5);
+    border:1px solid var(--line); box-shadow:var(--shadow);
+    display: flex; flex-direction: column; padding: 18px 14px; overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 2px 6px 14px; }
+  .brand img { width: 44px; height: 44px; border-radius: 50%; }
+  .brand .name { font-size: 19px; font-weight: 700; }
+  .brand .sub { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; flex:0 0 8px; }
+  .dot.off { background: #ef4444; }
+  .nav { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+  .nav button {
+    display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+    padding: 10px 12px; border: 0; border-radius: 12px; background: transparent;
+    font-size: 15px; color: var(--ink); cursor: pointer; font-family: inherit;
+  }
+  .nav button:hover { background: var(--hover); }
+  .nav button.active { background: var(--glass-strong); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .nav .ico { width: 20px; text-align: center; font-size: 16px; }
+  .side-sec { margin-top: 18px; }
+  .side-sec h3 { font-size: 12px; color: var(--faint); font-weight: 600; letter-spacing: .06em; padding: 0 8px 8px; }
+  .quick { display: flex; flex-direction: column; gap: 6px; }
+  .quick button {
+    display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+    padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--glass2); font-size: 14px; color: var(--ink); cursor: pointer; font-family: inherit;
+  }
+  .quick button:hover { background: var(--hover); }
+  .quick button.danger { color: #dc2626; }
+  .mini-act { padding: 4px 8px; font-size: 12.5px; color: var(--muted); line-height: 1.5;
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-act b { color: var(--faint); font-weight: 500; margin-right: 6px; }
+  .side-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 14px; }
+  .side-foot .me { display: flex; align-items: center; gap: 10px; padding: 2px 6px; }
+  .me .avatar {
+    width: 34px; height: 34px; border-radius: 50%; background: #dbeafe; color: #1d4ed8;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px;
+  }
+  .me .who { font-size: 14px; font-weight: 600; }
+  .me .where { font-size: 12px; color: var(--muted); }
+  #themeBtn { margin-left: auto; border: 1px solid var(--line); background: var(--glass2);
+    width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 15px; }
+  /* ---------- main ---------- */
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; border-radius:24px;
+    background:var(--glass); backdrop-filter:blur(var(--blur)) saturate(1.5);
+    -webkit-backdrop-filter:blur(var(--blur)) saturate(1.5);
+    border:1px solid var(--line); box-shadow:var(--shadow); overflow:hidden; }
+  #topbar {
+    height: 60px; flex: 0 0 60px; display: flex; align-items: center; gap: 10px;
+    padding: 0 20px; border-bottom: 1px solid var(--line2); background: transparent;
+  }
+  #topbar .title { font-size: 17px; font-weight: 700; }
+  #topbar .hint { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #topbar .spacer { flex: 1; }
+  .seg { display: flex; background: var(--chip); border-radius: 999px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px;
+    font-size: 13px; color: var(--muted); cursor: pointer; font-family: inherit; white-space: nowrap; }
+  .seg button.on { background: var(--glass-strong); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  #statusPill {
+    display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ok-ink);
+    background: var(--ok-bg); padding: 6px 13px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+  }
+  #statusPill.off { color: var(--off-ink); background: var(--off-bg); }
+  .view { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .view.show { display: flex; }
+  /* chat + preview split */
+  #chatSplit { flex: 1; display: flex; min-height: 0; }
+  #chatCol { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #previewCol {
+    display: none; flex-direction: column; min-width: 0;
+    border-left: 1px solid var(--line2); background: #101114;
+  }
+  body.layout-split #previewCol { display: flex; flex: 0 0 47%; border-radius:0; }
+  body.layout-screen #previewCol { display: flex; flex: 1; border-left: 0; }
+  body.layout-screen #chatCol { display: none; }
+  #previewHead {
+    display: flex; align-items: center; gap: 9px; padding: 10px 14px;
+    color: #e5e7eb; font-size: 13px; background: #17181c; flex: 0 0 auto;
+  }
+  #previewHead .live { color: #4ade80; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  #previewHead .live i { width: 8px; height: 8px; border-radius: 50%; background: #4ade80;
+    display: inline-block; animation: pulse 1.6s infinite; }
+  #previewHead.paused .live { color: #fbbf24; }
+  #previewHead.paused .live i { background: #fbbf24; animation: none; }
+  @keyframes pulse { 0%,100% {opacity:1} 50% {opacity:.35} }
+  #previewStats { color: #9ca3af; font-size: 12px; }
+  #previewHead .spacer { flex: 1; }
+  #pauseBtn { border: 1px solid #3a3c42; background: #22242a; color: #e5e7eb;
+    border-radius: 999px; padding: 5px 14px; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+  #pauseBtn:hover { background: #2c2e35; }
+  #previewStage { flex: 1; position: relative; display: flex; align-items: center;
+    justify-content: center; overflow: hidden; background: #0b0c0e; min-height: 0; }
+  #previewWrap { position: relative; line-height: 0; }
+  #previewImg { max-width: 100%; max-height: 100%; display: block; }
+  #cursorMark {
+    position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+    border: 2px solid #4ade80; border-radius: 50%; pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 12px rgba(74,222,128,.7);
+    transition: left .35s ease, top .35s ease; display: none;
+  }
+  #cursorMark::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #4ade80; }
+  #actionBanner {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    max-width: 92%; background: rgba(17,18,22,.86); color: #f3f4f6;
+    padding: 8px 16px; border-radius: 999px; font-size: 13.5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,.14); display: none;
+  }
+  #actionBanner b { color: #4ade80; font-weight: 600; margin-right: 7px; }
+  /* chat */
+  #messages { flex: 1; overflow-y: auto; padding: 24px 7% 16px; }
+  .row { display: flex; margin: var(--rowgap) 0; align-items: flex-end; gap: 9px; }
+  .row.me { justify-content: flex-end; }
+  .row .ava { width: 32px; height: 32px; border-radius: 50%; flex: 0 0 32px; }
+  .bubble {
+    max-width: 74%; padding: 11px 15px; border-radius: 20px; font-size: 15.5px;
+    line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+  }
+  .row.me .bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
+  .row.muse .bubble { background: var(--bubble-muse); color: var(--ink); border-bottom-left-radius: 6px; }
+  .bubble img.shot { display: block; max-width: 100%; width: 420px; border-radius: 12px;
+    margin-top: 8px; cursor: zoom-in; }
+  .meta { font-size: 11.5px; color: var(--faint); margin: 0 2px 3px; white-space: nowrap; }
+  .meta .tick.read { color: var(--accent); }
+  .sys { text-align: center; margin: 16px 0; }
+  .sys span { font-size: 12.5px; color: var(--muted); background: var(--chip);
+    padding: 5px 14px; border-radius: 999px; }
+  #welcome { text-align: center; padding: 34px 10px 8px; }
+  #welcome img { width: 64px; height: 64px; border-radius: 50%; }
+  #welcome h1 { font-size: 22px; margin: 14px 0 6px; }
+  #welcome p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .chips { display: flex; gap: 9px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .chips button { border: 1px solid var(--line); background: var(--glass2); color: var(--ink);
+    border-radius: 999px; padding: 8px 16px; font-size: 13.5px; cursor: pointer; font-family: inherit; }
+  .chips button:hover { background: var(--hover); }
+  #typingRow { display: none; }
+  .tdots { display: flex; gap: 5px; padding: 15px 17px; }
+  .tdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint);
+    animation: tb 1.2s infinite; }
+  .tdots i:nth-child(2) { animation-delay: .18s; }
+  .tdots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes tb { 0%,60%,100% { transform: translateY(0); opacity:.5 } 30% { transform: translateY(-5px); opacity:1 } }
+  #composer { padding: 12px 7% 18px; background: transparent; }
+  #composerBox {
+    display: flex; align-items: flex-end; gap: 10px; background: var(--glass2);
+    backdrop-filter:blur(var(--blur)) saturate(1.5);
+    border: 1px solid var(--line); border-radius: 24px; padding: 8px 8px 8px 20px;
+    box-shadow: var(--shadow);
+  }
+  #input {
+    flex: 1; border: 0; outline: 0; resize: none; font-size: 15.5px; line-height: 1.5;
+    font-family: inherit; max-height: 140px; padding: 8px 0; background: transparent; color: var(--ink);
+  }
+  #send {
+    width: 42px; height: 42px; flex: 0 0 42px; border: 0; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: 19px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #send:disabled { opacity: .35; cursor: default; }
+  .composer-hint { text-align: center; font-size: 12px; color: var(--faint); margin-top: 9px; }
+  /* activity + settings */
+  .page { flex: 1; overflow-y: auto; padding: 26px 8%; }
+  .page h2 { font-size: 19px; margin-bottom: 6px; }
+  .page .desc { font-size: 13.5px; color: var(--muted); margin-bottom: 20px; }
+  .act {
+    display: flex; gap: 14px; align-items: baseline; padding: 12px 16px;
+    background: var(--glass2); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 9px;
+  }
+  .act .t { font-size: 13px; color: var(--faint); flex: 0 0 86px; }
+  .act .d { font-size: 15px; }
+  .empty { color: var(--faint); font-size: 14.5px; text-align: center; padding: 40px 0; }
+  .card { background: var(--glass2); border: 1px solid var(--line); border-radius: 18px;
+    padding: 20px 22px; margin-bottom: 14px; }
+  .card .k { font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .card .v { font-size: 15.5px; font-weight: 600; }
+  .btnrow { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--line); background: var(--glass2); color: var(--ink);
+    border-radius: 12px; padding: 10px 18px; font-size: 14.5px; cursor: pointer; font-family: inherit; }
+  .btn:hover { background: var(--hover); }
+  .btn.danger { color: #dc2626; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none;
+    align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
+  #lightbox img { max-width: 96vw; max-height: 94vh; border-radius: 8px; }
+  /* appearance settings (Kamo-style) */
+  .set-row{display:flex;align-items:center;gap:16px;padding:16px 4px;
+    border-bottom:1px solid var(--line2)}
+  .set-row:last-child{border-bottom:0}
+  .set-row .lab{flex:1;min-width:0}
+  .set-row .lab .t{font-size:15.5px;font-weight:600}
+  .set-row .lab .d{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .accent-dots{display:flex;gap:11px;align-items:center}
+  .accent-dots button{width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;
+    color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.16)}
+  .accent-dots button.on{outline:2.5px solid var(--accent);outline-offset:3px}
+  input[type=range]{-webkit-appearance:none;width:230px;height:6px;border-radius:99px;
+    background:linear-gradient(to right,var(--accent) var(--fill,50%),rgba(130,140,160,.3) var(--fill,50%));
+    outline:0;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;
+    border-radius:50%;background:var(--accent);border:3px solid #fff;
+    box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .range-val{width:52px;text-align:right;font-size:14px;color:var(--muted)}
+  .switch{position:relative;width:52px;height:30px;flex:0 0 52px;border-radius:99px;
+    border:0;background:rgba(130,140,160,.35);cursor:pointer;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;
+    border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .2s}
+  .switch.on{background:var(--accent)}
+  .switch.on::after{left:25px}
+  .ai-list{display:flex;flex-direction:column;gap:9px}
+  .ai-row{display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:16px;
+    background:var(--glass2);border:1px solid var(--line);cursor:pointer;text-align:left;
+    font-family:inherit;color:var(--ink);width:100%}
+  .ai-row:hover{background:var(--hover)}
+  .ai-row .ic{width:40px;height:40px;flex:0 0 40px;border-radius:13px;color:#fff;
+    font-weight:700;display:flex;align-items:center;justify-content:center;position:relative}
+  .ai-row .ic .run{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;
+    border-radius:50%;background:#c3c9d1;border:2px solid #fff}
+  .ai-row .ic .run.on{background:#22c55e}
+  .ai-row .nm{font-size:15px;font-weight:600}
+  .ai-row .sb{font-size:12.5px;color:var(--muted)}
+  .ai-row .go{margin-left:auto;color:var(--faint);font-size:18px}
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    background: rgba(20,21,25,.92); color: #fff; padding: 10px 20px; border-radius: 999px;
+    font-size: 14px; display: none; z-index: 60; }
+</style>
+</head>
+<body>
+  <nav id="dock" title="AI 入口">
+    <div class="dock-logo">M</div>
+    <div id="dockItems" style="display:contents"></div>
+    <div class="dock-foot">
+      <button class="dock-mini" title="外观设置" onclick="gotoView('settings')">⚙️</button>
+    </div>
+  </nav>
+
+  <aside id="sidebar">
+    <div class="brand">
+      <img src="/ui/icon.png" alt="Muse">
+      <div>
+        <div class="name">Muse</div>
+        <div class="sub"><span class="dot" id="sideDot"></span><span id="sideStatus">运行中 · 电脑执行端</span></div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button data-view="chat" class="active"><span class="ico">💬</span>聊天</button>
+      <button data-view="activity"><span class="ico">🕘</span>动态</button>
+      <button data-view="ai"><span class="ico">🧩</span>AI 入口</button>
+      <button data-view="settings"><span class="ico">⚙️</span>设置</button>
+    </nav>
+    <div class="side-sec">
+      <h3>快捷操作</h3>
+      <div class="quick">
+        <button onclick="quickShot()">📸 截一张图发到聊天</button>
+        <button onclick="quickDiehao()">🪟 打开叠号窗口</button>
+        <button class="danger" onclick="uiAction('stop')">⏹ 停止 Agent</button>
+      </div>
+    </div>
+    <div class="side-sec">
+      <h3>最近动态</h3>
+      <div id="miniAct"><div class="mini-act">还没有动态</div></div>
+    </div>
+    <div class="side-foot">
+      <div class="me">
+        <div class="avatar">H</div>
+        <div>
+          <div class="who">You</div>
+          <div class="where">这台电脑</div>
+        </div>
+        <button id="themeBtn" title="深色/浅色">🌙</button>
+      </div>
+    </div>
+  </aside>
+
+  <section id="main">
+    <div id="topbar">
+      <div class="title" id="topTitle">聊天</div>
+      <div class="hint" id="topHint">给 Muse 发消息，它在云端收到后处理</div>
+      <div class="spacer"></div>
+      <div class="seg" id="layoutSeg">
+        <button data-layout="chat">聊天</button>
+        <button data-layout="split">分屏</button>
+        <button data-layout="screen">画面</button>
+      </div>
+      <div id="statusPill"><span class="dot" id="topDot"></span><span id="topStatus">运行中</span></div>
+    </div>
+
+    <div class="view show" id="view-chat">
+      <div id="chatSplit">
+        <div id="chatCol">
+          <div id="messages">
+            <div id="welcome">
+              <img src="/ui/icon.png" alt="">
+              <h1>我是 Muse，在你电脑上</h1>
+              <p>在这里给我发消息，我在云端处理；<br>右边分屏能实时看到我操作你电脑的画面。</p>
+              <div class="chips">
+                <button onclick="chipSend('你现在在干嘛？')">你现在在干嘛？</button>
+                <button onclick="quickShot()">截一张图看看</button>
+                <button onclick="chipSend('打开叠号，看看群里回复了什么')">看叠号群回复</button>
+              </div>
+            </div>
+          </div>
+          <div id="composer">
+            <div id="composerBox">
+              <textarea id="input" rows="1" placeholder="给 Muse 发消息…"></textarea>
+              <button id="send" title="发送">↑</button>
+            </div>
+            <div class="composer-hint">Enter 发送 · Shift+Enter 换行 · 操作动态记在「动态」里</div>
+          </div>
+        </div>
+        <div id="previewCol">
+          <div id="previewHead">
+            <span class="live"><i></i><span id="liveText">实时画面</span></span>
+            <span id="previewStats"></span>
+            <div class="spacer"></div>
+            <button id="pauseBtn" onclick="togglePause()">暂停</button>
+          </div>
+          <div id="previewStage">
+            <div id="previewWrap">
+              <img id="previewImg" alt="桌面实时画面">
+              <div id="cursorMark"></div>
+            </div>
+            <div id="actionBanner"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-activity">
+      <div class="page">
+        <h2>动态</h2>
+        <div class="desc">Muse 在这台电脑上做过的事，最新在最上面。</div>
+        <div id="actList"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-ai">
+      <div class="page">
+        <h2>AI 入口</h2>
+        <div class="desc">把其他 AI 合并到一个入口：点任意一个，我帮你把它的窗口切到前面，没打开就帮你启动。账号本身还在叠号里管理，这里是入口合并，不是账号克隆。</div>
+        <div class="ai-list" id="aiList"><div class="empty">加载中…</div></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-settings">
+      <div class="page">
+        <h2>设置</h2>
+        <div class="desc">外观即时生效并保存；连接与控制在下面。</div>
+        <div class="card" style="padding:8px 22px">
+          <div class="set-row">
+            <div class="lab"><div class="t">主题</div></div>
+            <div class="seg" id="themeSeg">
+              <button data-theme="light">☀️ 白天</button>
+              <button data-theme="dark">🌙 夜晚</button>
+              <button data-theme="system">🖥 跟随系统</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="lab"><div class="t">强调色</div>
+              <div class="d">按钮、气泡、选中状态，不改背景</div></div>
+            <div class="accent-dots" id="accentDots"></div>
+          </div>
+          <div class="set-row">
+            <div class="lab"><div class="t">界面密度</div></div>
+            <div class="seg" id="densitySeg">
+              <button data-density="comfy">舒适</button>
+              <button data-density="compact">紧凑</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="lab"><div class="t">界面缩放</div></div>
+            <input type="range" id="zoomRange" min="90" max="120" step="5">
+            <div class="range-val" id="zoomVal"></div>
+          </div>
+          <div class="set-row">
+            <div class="lab"><div class="t">毛玻璃模糊强度</div>
+              <div class="d">面板背后壁纸的模糊程度</div></div>
+            <input type="range" id="blurRange" min="0" max="30" step="2">
+            <div class="range-val" id="blurVal"></div>
+          </div>
+          <div class="set-row">
+            <div class="lab"><div class="t">减少动态效果</div>
+              <div class="d">关闭弹跳、滑动和淡入动画</div></div>
+            <button class="switch" id="motionSwitch" aria-label="减少动态效果"></button>
+          </div>
+          <div class="set-row">
+            <div class="lab"><div class="t">性能模式</div>
+              <div class="d">关闭毛玻璃、光晕和动画</div></div>
+            <button class="switch" id="perfSwitch" aria-label="性能模式"></button>
+          </div>
+        </div>
+        <div class="card"><div class="k">状态</div><div class="v" id="setStatus">运行中</div></div>
+        <div class="card"><div class="k">连接地址（仅 Tailscale 私有网络）</div><div class="v" id="setAddr">127.0.0.1:8765（可在设置中查看实际地址）</div></div>
+        <div class="card"><div class="k">版本</div><div class="v" id="setVer">5.0.0</div></div>
+        <div class="card">
+          <div class="k">控制</div>
+          <div class="btnrow">
+            <button class="btn" onclick="uiAction('open-log')">打开原始日志</button>
+            <button class="btn" onclick="uiAction('open-status')">打开状态窗口</button>
+            <button class="btn danger" onclick="uiAction('stop')">停止 Agent</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="lightbox" onclick="this.style.display='none'"><img id="lightImg" alt=""></div>
+  <div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastId = 0, firstLoad = true, readUpto = 0;
+let layout = localStorage.getItem('muse-layout') || 'split';
+let paused = false, previewTimer = null, frameTimes = [], lastFrameUrl = null;
+let screenWH = {w: 1920, h: 1080}, lastBannerText = '';
+
+/* appearance settings (v5, Kamo-style) */
+const ACCENTS = [
+  ['紫','#7c5cff'],['蓝','#2f7cf6'],['青','#06b6d4'],['绿','#22c55e'],
+  ['橙','#f97316'],['粉','#ec4899'],['灰','#6b7280'],
+  ['彩虹','linear-gradient(135deg,#f43f5e,#f59e0b,#22c55e,#06b6d4,#7c5cff)']];
+let SET = Object.assign({theme:'system', accent:'#ec4899', density:'comfy',
+  zoom:100, blur:14, reduceMotion:false, perf:false},
+  JSON.parse(localStorage.getItem('muse-settings') || '{}'));
+function saveSettings() {
+  localStorage.setItem('muse-settings', JSON.stringify(SET));
+  postJSON('/ui/action', {action:'save-settings', settings:SET}).catch(()=>{});
+}
+function effectiveDark() {
+  return SET.theme === 'dark' ||
+    (SET.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function applySettings() {
+  document.body.classList.toggle('dark', effectiveDark());
+  document.body.classList.toggle('compact', SET.density === 'compact');
+  document.body.classList.toggle('reduce-motion', !!SET.reduceMotion);
+  document.body.classList.toggle('perf', !!SET.perf);
+  const root = document.documentElement.style;
+  root.setProperty('--accent', SET.accent.startsWith('linear') ? '#ec4899' : SET.accent);
+  root.setProperty('--blur', SET.blur + 'px');
+  root.setProperty('--zoom', SET.zoom / 100);
+  $('themeBtn').textContent = effectiveDark() ? '☀️' : '🌙';
+  document.querySelectorAll('#themeSeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.theme === SET.theme));
+  document.querySelectorAll('#densitySeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.density === SET.density));
+  document.querySelectorAll('#accentDots button').forEach(b =>
+    b.classList.toggle('on', b.dataset.color === SET.accent));
+  $('zoomRange').value = SET.zoom; $('zoomVal').textContent = SET.zoom + '%';
+  $('zoomRange').style.setProperty('--fill', ((SET.zoom-90)/30*100) + '%');
+  $('blurRange').value = SET.blur; $('blurVal').textContent = SET.blur + 'px';
+  $('blurRange').style.setProperty('--fill', (SET.blur/30*100) + '%');
+  $('motionSwitch').classList.toggle('on', !!SET.reduceMotion);
+  $('perfSwitch').classList.toggle('on', !!SET.perf);
+}
+$('accentDots').innerHTML = ACCENTS.map(([name,color]) =>
+  '<button data-color="' + color + '" title="' + name + '" style="background:' + color + '"></button>').join('');
+document.querySelectorAll('#accentDots button').forEach(b => b.onclick = () => {
+  SET.accent = b.dataset.color; applySettings(); saveSettings();
+  b.textContent = '✓';
+  document.querySelectorAll('#accentDots button').forEach(x => { if (x!==b) x.textContent=''; });
+});
+document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => {
+  SET.theme = b.dataset.theme; applySettings(); saveSettings(); });
+document.querySelectorAll('#densitySeg button').forEach(b => b.onclick = () => {
+  SET.density = b.dataset.density; applySettings(); saveSettings(); });
+$('zoomRange').oninput = e => { SET.zoom = +e.target.value; applySettings(); saveSettings(); };
+$('blurRange').oninput = e => { SET.blur = +e.target.value; applySettings(); saveSettings(); };
+$('motionSwitch').onclick = () => { SET.reduceMotion = !SET.reduceMotion; applySettings(); saveSettings(); };
+$('perfSwitch').onclick = () => { SET.perf = !SET.perf; applySettings(); saveSettings(); };
+$('themeBtn').onclick = () => {
+  SET.theme = effectiveDark() ? 'light' : 'dark'; applySettings(); saveSettings(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
+applySettings();
+fetch('/ui/settings').then(r => r.json()).then(d => {
+  if (d.settings && Object.keys(d.settings).length) {
+    SET = Object.assign(SET, d.settings); applySettings();
+    document.querySelectorAll('#accentDots button').forEach(b =>
+      b.textContent = b.dataset.color === SET.accent ? '✓' : '');
+  }
+}).catch(()=>{});
+document.querySelectorAll('#accentDots button').forEach(b =>
+  b.textContent = b.dataset.color === SET.accent ? '✓' : '');
+
+/* AI dock */
+let aiAccounts = [];
+function gotoView(v) {
+  document.querySelector('.nav button[data-view="' + v + '"]').click();
+}
+async function loadAi() {
+  try {
+    const d = await (await fetch('/ai/accounts')).json();
+    aiAccounts = d.accounts || [];
+  } catch (e) { aiAccounts = []; }
+  $('dockItems').innerHTML = aiAccounts.map((a,i) =>
+    (i === 2 ? '<div class="dock-sep"></div>' : '') +
+    '<button class="dock-item' + (a.kind === 'chat' ? ' active' : '') +
+    '" title="' + esc(a.label) + ' · ' + esc(a.sub || '') +
+    '" style="background:' + esc(a.color || '#666') +
+    '" onclick="openAi(\'' + a.id + '\')">' + esc(a.letter || '?') +
+    '<span class="run' + (a.running ? ' on' : '') + '"></span></button>').join('');
+  $('aiList').innerHTML = aiAccounts.length ? aiAccounts.map(a =>
+    '<button class="ai-row" onclick="openAi(\'' + a.id + '\')">' +
+    '<span class="ic" style="background:' + esc(a.color || '#666') + '">' +
+    esc(a.letter || '?') + '<span class="run' + (a.running ? ' on' : '') + '"></span></span>' +
+    '<span><div class="nm">' + esc(a.label) + '</div><div class="sb">' +
+    esc(a.sub || '') + (a.running ? ' · 运行中' : ' · 未打开') + '</div></span>' +
+    '<span class="go">›</span></button>').join('')
+    : '<div class="empty">入口加载失败</div>';
+}
+async function openAi(id) {
+  const a = aiAccounts.find(x => x.id === id);
+  if (a && a.kind === 'chat') { gotoView('chat'); return; }
+  toast('正在打开 ' + (a ? a.label : id) + '…');
+  const d = await postJSON('/ui/action', {action:'open-ai', id});
+  toast(d.ok ? (d.hint || ('已切到 ' + (d.window || d.launched || '')))
+             : (d.error || '打开失败'));
+  setTimeout(loadAi, 1500); schedulePreview(400);
+}
+loadAi(); setInterval(loadAi, 15000);
+
+/* layout */
+function applyLayout(l) {
+  layout = l;
+  document.body.className = document.body.className.replace(/layout-\w+/g, '').trim();
+  document.body.classList.add('layout-' + l);
+  document.querySelectorAll('#layoutSeg button').forEach(b =>
+    b.classList.toggle('on', b.dataset.layout === l));
+  localStorage.setItem('muse-layout', l);
+  schedulePreview(60);
+}
+document.querySelectorAll('#layoutSeg button').forEach(b =>
+  b.onclick = () => applyLayout(b.dataset.layout));
+
+/* nav */
+document.querySelectorAll('.nav button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.nav button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('show'));
+    $('view-' + b.dataset.view).classList.add('show');
+    const titles = {chat: ['聊天', '给 Muse 发消息，它在云端收到后处理'],
+                    activity: ['动态', 'Muse 在这台电脑上做过的事'],
+                    ai: ['AI 入口', '其他 AI 一键直达'],
+                    settings: ['设置', '外观、连接与控制']};
+    $('topTitle').textContent = titles[b.dataset.view][0];
+    $('topHint').textContent = titles[b.dataset.view][1];
+    if (b.dataset.view === 'chat') { scrollBottom(); schedulePreview(60); }
+  };
+});
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtTime(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  const hm = d.toTimeString().slice(0, 5);
+  return d.toDateString() === now.toDateString() ? hm
+    : (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+}
+function scrollBottom() { const m = $('messages'); m.scrollTop = m.scrollHeight; }
+function toast(t) {
+  const el = $('toast'); el.textContent = t; el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(() => el.style.display = 'none', 2600);
+}
+
+function addMessage(msg) {
+  const box = $('messages');
+  const tr = $('typingRow'); if (tr) tr.remove();
+  if (msg.role === 'system') {
+    box.insertAdjacentHTML('beforeend',
+      '<div class="sys"><span>' + esc(msg.text) + '</span></div>');
+    return;
+  }
+  const me = msg.role === 'user';
+  const img = msg.image
+    ? '<img class="shot" src="' + esc(msg.image) + '" onclick="openLight(this.src)">' : '';
+  const tick = me
+    ? ' <span class="tick' + (msg.id <= readUpto ? ' read' : '') + '" data-tick="' + msg.id + '">' +
+      (msg.id <= readUpto ? '已读' : '已发送') + '</span>' : '';
+  const meta = '<div class="meta">' + fmtTime(msg.ts) + tick + '</div>';
+  const ava = me ? '' : '<img class="ava" src="/ui/icon.png" alt="">';
+  box.insertAdjacentHTML('beforeend',
+    '<div class="row ' + (me ? 'me' : 'muse') + '">' +
+    (me ? meta : ava) +
+    '<div class="bubble">' + esc(msg.text) + img + '</div>' +
+    (me ? '' : meta) + '</div>');
+}
+function openLight(src) { $('lightImg').src = src; $('lightbox').style.display = 'flex'; }
+function updateTicks() {
+  document.querySelectorAll('[data-tick]').forEach(el => {
+    const read = +el.dataset.tick <= readUpto;
+    el.textContent = read ? '已读' : '已发送';
+    el.classList.toggle('read', read);
+  });
+}
+function setTyping(on) {
+  let tr = $('typingRow');
+  if (on && !tr) {
+    $('messages').insertAdjacentHTML('beforeend',
+      '<div class="row muse" id="typingRow"><img class="ava" src="/ui/icon.png" alt="">' +
+      '<div class="bubble tdots"><i></i><i></i><i></i></div></div>');
+    scrollBottom();
+  } else if (!on && tr) tr.remove();
+}
+function renderActivity(list) {
+  const el = $('actList');
+  if (!list.length) { el.innerHTML = '<div class="empty">还没有动态</div>'; }
+  else el.innerHTML = list.slice().reverse().map(a =>
+    '<div class="act"><div class="t">' + fmtTime(a.ts) + '</div>' +
+    '<div class="d">' + esc(a.text) + '</div></div>').join('');
+  $('miniAct').innerHTML = list.length
+    ? list.slice(-4).reverse().map(a =>
+        '<div class="mini-act" title="' + esc(a.text) + '"><b>' + fmtTime(a.ts) +
+        '</b>' + esc(a.text) + '</div>').join('')
+    : '<div class="mini-act">还没有动态</div>';
+}
+function setOnline(on, info) {
+  $('sideDot').classList.toggle('off', !on);
+  $('topDot').classList.toggle('off', !on);
+  $('statusPill').classList.toggle('off', !on);
+  $('topStatus').textContent = on ? '运行中' : '已停止';
+  $('sideStatus').textContent = on ? '运行中 · 电脑执行端' : '已停止';
+  $('setStatus').textContent = on ? '运行中' : '已停止';
+  if (info) { $('setAddr').textContent = info.addr; $('setVer').textContent = info.version; }
+}
+async function poll() {
+  try {
+    const r = await fetch('/chat/messages?since=' + lastId);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    setOnline(true, d);
+    if (d.screen) screenWH = d.screen;
+    readUpto = Math.max(readUpto, d.read_upto || 0);
+    const nearBottom = $('messages').scrollHeight - $('messages').scrollTop
+                       - $('messages').clientHeight < 180;
+    d.messages.forEach(m => { addMessage(m); lastId = Math.max(lastId, m.id); });
+    if (d.messages.length && (firstLoad || nearBottom)) scrollBottom();
+    firstLoad = false;
+    updateTicks();
+    setTyping(!!d.typing);
+    renderActivity(d.activity || []);
+    if (d.latest) {
+      const t = d.latest.text;
+      if (t !== lastBannerText) {
+        lastBannerText = t;
+        const b = $('actionBanner');
+        b.innerHTML = '<b>' + fmtTime(d.latest.ts) + '</b>' + esc(t);
+        b.style.display = 'block';
+      }
+    }
+    if (d.cursor) placeCursor(d.cursor.x, d.cursor.y);
+  } catch (e) { setOnline(false); }
+}
+
+/* ---------- live preview ---------- */
+function previewVisible() {
+  return layout !== 'chat' && !paused && !document.hidden &&
+         $('view-chat').classList.contains('show');
+}
+function placeCursor(x, y) {
+  const img = $('previewImg'), mark = $('cursorMark');
+  if (!img.clientWidth) return;
+  mark.style.display = 'block';
+  mark.style.left = (x / screenWH.w * img.clientWidth) + 'px';
+  mark.style.top = (y / screenWH.h * img.clientHeight) + 'px';
+}
+function fitPreview() {
+  const stage = $('previewStage'), img = $('previewImg');
+  if (!img.naturalWidth) return;
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  const scale = Math.min(sw / img.naturalWidth, sh / img.naturalHeight);
+  img.style.width = Math.floor(img.naturalWidth * scale) + 'px';
+  img.style.height = Math.floor(img.naturalHeight * scale) + 'px';
+}
+window.addEventListener('resize', () => { fitPreview(); saveSizeSoon(); });
+async function fetchFrame() {
+  if (!previewVisible()) { schedulePreview(900); return; }
+  const t0 = performance.now();
+  try {
+    const r = await fetch('/preview.jpg?t=' + Date.now());
+    if (!r.ok) throw new Error(r.status);
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const img = $('previewImg');
+    img.onload = () => {
+      fitPreview();
+      placeCursor(+r.headers.get('X-Cursor-X') || 0, +r.headers.get('X-Cursor-Y') || 0);
+      if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
+      lastFrameUrl = url;
+    };
+    img.src = url;
+    const dt = performance.now() - t0;
+    frameTimes.push(performance.now()); frameTimes = frameTimes.slice(-8);
+    const fps = frameTimes.length > 1
+      ? (1000 * (frameTimes.length - 1) / (frameTimes.at(-1) - frameTimes[0])).toFixed(1) : '–';
+    $('previewStats').textContent =
+      fps + ' fps · 延迟 ' + Math.round(dt) + 'ms · 截屏 ' +
+      (r.headers.get('X-Capture-Ms') || '?') + 'ms';
+  } catch (e) {
+    $('previewStats').textContent = '画面连接中断，重试中…';
+  }
+  schedulePreview(1600);
+}
+function schedulePreview(ms) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(fetchFrame, ms);
+}
+function togglePause() {
+  paused = !paused;
+  $('pauseBtn').textContent = paused ? '继续' : '暂停';
+  $('liveText').textContent = paused ? '已暂停' : '实时画面';
+  $('previewHead').classList.toggle('paused', paused);
+  if (!paused) schedulePreview(30);
+}
+$('previewStage').addEventListener('dblclick', () =>
+  applyLayout(layout === 'screen' ? 'split' : 'screen'));
+
+/* ---------- actions ---------- */
+async function postJSON(url, body) {
+  const r = await fetch(url, {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  return r.json().catch(() => ({}));
+}
+async function send() {
+  const inp = $('input'), text = inp.value.trim();
+  if (!text) return;
+  inp.value = ''; inp.style.height = 'auto';
+  $('send').disabled = true;
+  try { await postJSON('/chat/send', {text}); await poll(); }
+  finally { $('send').disabled = false; inp.focus(); }
+}
+function chipSend(text) { $('input').value = text; send(); }
+async function quickShot() {
+  toast('正在截图…');
+  const d = await postJSON('/ui/action', {action: 'screenshot-to-chat'});
+  if (d.ok) { applyLayout(layout === 'screen' ? 'split' : layout); await poll(); scrollBottom(); }
+  else toast('截图失败');
+}
+async function quickDiehao() {
+  const d = await postJSON('/ui/action', {action: 'open-diehao'});
+  toast(d.ok ? '叠号窗口已切到前面' : (d.error || '没找到叠号窗口'));
+  schedulePreview(300);
+}
+async function uiAction(action) {
+  if (action === 'stop' && !confirm('停止 Agent 后，Muse 就不能操作这台电脑了。确定停止？')) return;
+  try { await postJSON('/ui/action', {action}); } catch (e) {}
+  if (action === 'stop') setOnline(false);
+}
+let sizeTimer = null;
+function saveSizeSoon() {
+  clearTimeout(sizeTimer);
+  sizeTimer = setTimeout(() =>
+    postJSON('/ui/action', {action: 'save-size',
+      w: window.outerWidth || window.innerWidth,
+      h: window.outerHeight || window.innerHeight}).catch(() => {}), 800);
+}
+$('send').onclick = send;
+$('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$('input').addEventListener('input', e => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px';
+});
+document.addEventListener('visibilitychange', () => schedulePreview(60));
+
+applyLayout(layout);
+poll();
+setInterval(poll, 2000);
+$('input').focus();
+</script>
+</body>
+</html>
